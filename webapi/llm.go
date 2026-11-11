@@ -54,6 +54,11 @@ func postLLMMIBSearch(c echo.Context) error {
 		r.Error = err.Error()
 		return c.JSON(http.StatusOK, r)
 	}
+	if ctx.Err() != nil {
+		log.Printf("postLLMMIBSearch ctx err=%v", ctx.Err())
+		r.Error = ctx.Err().Error()
+		return c.JSON(http.StatusOK, r)
+	}
 	if len(resp.Choices) < 1 {
 		r.Error = "no response from LLM"
 		return c.JSON(http.StatusOK, r)
@@ -107,11 +112,20 @@ func llmAsk(c echo.Context, system string) error {
 		r.Error = err.Error()
 		return c.JSON(http.StatusOK, r)
 	}
+	if ctx.Err() != nil {
+		log.Printf("llmAsk ctx err=%v", ctx.Err())
+		r.Error = ctx.Err().Error()
+		return c.JSON(http.StatusOK, r)
+	}
 	if len(resp.Choices) < 1 {
 		r.Error = "no response from LLM"
 		return c.JSON(http.StatusOK, r)
-
 	}
-	r.Results = resp.Choices[0].Content
+	res := strings.TrimSpace(resp.Choices[0].Content)
+	if res == "" {
+		r.Error = "no response from LLM"
+		return c.JSON(http.StatusOK, r)
+	}
+	r.Results = res
 	return c.JSON(http.StatusOK, r)
 }

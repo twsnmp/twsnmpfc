@@ -4,6 +4,7 @@ package notify
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -868,7 +869,7 @@ func getLLMSummary() string {
 	prompts = append(prompts, "【システムリソース情報】(Min/Mean/Max)")
 	prompts = append(prompts, getResInfo(false)...)
 	prompts = append(prompts, "")
-	logSum, logs, _ := getLastEventLog()
+	logSum, _, eventLogs := getLastEventLog()
 	prompts = append(prompts, "【最新24時間のログ集計】")
 	prompts = append(prompts, logSum)
 	prompts = append(prompts, "")
@@ -897,7 +898,7 @@ func getLLMSummary() string {
 	prompts = append(prompts, getBlueDevcieReport()...)
 	prompts = append(prompts, "")
 	prompts = append(prompts, "【最新24時間の障害ログ】")
-	prompts = append(prompts, logs...)
+	prompts = append(prompts, filterAndSortLogsForLLM(eventLogs)...)
 	prompts = append(prompts, "")
 	prompts = append(prompts, "【信用スコアが下位10%のデバイス】")
 	prompts = append(prompts, bd...)
@@ -912,12 +913,53 @@ func getLLMSummary() string {
 		llms.TextParts(llms.ChatMessageTypeHuman, strings.Join(prompts, "\n")),
 	}
 	resp, err := llm.GenerateContent(ctx, history)
+	return formatLLMResponse(ctx, resp, err)
+}
+
+func filterAndSortLogsForLLM(eventLogs []*datastore.EventLogEnt) []string {
+	// レベルの高い順、同じなら新しい順にソートし、上位100件に制限
+	sort.Slice(eventLogs, func(i, j int) bool {
+		li := getLevelNum(eventLogs[i].Level)
+		lj := getLevelNum(eventLogs[j].Level)
+		if li != lj {
+			return li < lj
+		}
+		return eventLogs[i].Time > eventLogs[j].Time
+	})
+	if len(eventLogs) > 100 {
+		eventLogs = eventLogs[:100]
+	}
+	logs := []string{}
+	for _, l := range eventLogs {
+		ts := time.Unix(0, l.Time).Local().Format(time.RFC3339Nano)
+		logs = append(logs, fmt.Sprintf("%s,%s,%s,%s,%s", l.Level, ts, l.Type, l.NodeName, l.Event))
+	}
+	return logs
+}
+
+func formatLLMResponse(ctx context.Context, resp *llms.ContentResponse, err error) string {
 	if err != nil {
 		log.Printf("llmAsk err=%v", err)
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) ||
+			strings.Contains(strings.ToLower(err.Error()), "deadline exceeded") ||
+			strings.Contains(strings.ToLower(err.Error()), "timeout") {
+			return fmt.Sprintf("AIへの問い合わせがタイムアウトしました。 err=%v", err)
+		}
 		return fmt.Sprintf("AIへの問い合わせがエラーになりました。 err=%v", err)
 	}
-	if len(resp.Choices) < 1 {
-		return "AIから回答がありません。"
+	if ctx.Err() != nil {
+		log.Printf("llmAsk ctx err=%v", ctx.Err())
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fmt.Sprintf("AIへの問い合わせがタイムアウトしました。 err=%v", ctx.Err())
+		}
+		return fmt.Sprintf("AIへの問い合わせがエラーになりました。 err=%v", ctx.Err())
 	}
-	return strings.TrimSpace(resp.Choices[0].Content)
+	if resp == nil || len(resp.Choices) < 1 {
+		return "AIから回答がありませんでした。"
+	}
+	ans := strings.TrimSpace(resp.Choices[0].Content)
+	if ans == "" {
+		return "AIから回答がありませんでした。"
+	}
+	return ans
 }
