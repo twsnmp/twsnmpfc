@@ -2,6 +2,15 @@
 
 twsnmpfc のリリース変更履歴です。
 
+## [Unreleased]
+
+### 🔒 セキュリティ・運用上の注意
+
+- **OpenTelemetry コレクタ（OTLP 受信）のアクセス制限について**:
+  - `go.opentelemetry.io/collector/config/confighttp` / `configgrpc` の `zstd` デコーダにおけるメモリ枯渇脆弱性（`GHSA-vf52-ppm4-c35w`）への運用緩和策として、OpenTelemetry コレクタ機能を有効にする場合は OTLP/gRPC（`4717`）および OTLP/HTTP（`4718`）ポートへのアクセスを信頼できる送信元のみに制限してください。
+
+---
+
 ## [v1.72.0] - 2026-10-01
 
 ### 🚀 新機能・機能改善

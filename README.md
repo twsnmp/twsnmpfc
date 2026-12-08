@@ -162,6 +162,10 @@ ARP監視を使いたい場合は、ホストのネットワークを指定し�
 #docker run --rm -d  --name twsnmpfc  --net host -v twsnmpfc:/datastore  twsnmp/twsnmpfc
 ```
 
+### セキュリティに関する注意
+
+OpenTelemetry コレクタ機能を有効にする場合、OTLP/gRPC（デフォルトポート: `4717`）および OTLP/HTTP（デフォルトポート: `4718`）の受信ポートが公開されます。既知の `zstd` デコーダにおけるメモリ枯渇脆弱性（`GHSA-vf52-ppm4-c35w`）への緩和策として、これらのポートへのアクセスはファイアウォール等で信頼できる送信元ネットワーク・ホストのみに制限して運用してください。
+
 ## Copyright
 
 see ./LICENSE
