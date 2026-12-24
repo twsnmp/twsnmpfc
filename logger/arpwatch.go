@@ -304,7 +304,6 @@ func checkNodeMAC() {
 			return true
 		}
 		if n.AddrMode == "host" {
-			checkFixHostMode(n)
 			return true
 		}
 		if m, ok := arpTable[n.IP]; ok {
@@ -379,6 +378,31 @@ func checkFixMACMode(n *datastore.NodeEnt) {
 	}
 }
 
+func hostNameWatch(stopCh chan bool) {
+	log.Println("start host name watch")
+	checkFixHostNodes()
+	timer := time.NewTicker(time.Second * 300)
+	defer timer.Stop()
+	for {
+		select {
+		case <-stopCh:
+			log.Println("stop host name watch")
+			return
+		case <-timer.C:
+			checkFixHostNodes()
+		}
+	}
+}
+
+func checkFixHostNodes() {
+	datastore.ForEachNodes(func(n *datastore.NodeEnt) bool {
+		if n.AddrMode == "host" {
+			checkFixHostMode(n)
+		}
+		return true
+	})
+}
+
 func checkFixHostMode(n *datastore.NodeEnt) {
 	r := &net.Resolver{}
 	ctx, cancel := context.WithTimeout(context.TODO(), time.Second*3)
@@ -412,6 +436,6 @@ func checkFixHostMode(n *datastore.NodeEnt) {
 		Level:    "info",
 		NodeID:   n.ID,
 		NodeName: n.Name,
-		Event:    fmt.Sprintf("ホスト名固定ノード'%s'のIPアドレスが'%s'から''%sに変化", n.Name, oldIP, hitIP),
+		Event:    fmt.Sprintf("ホスト名固定ノード'%s'のIPアドレスが'%s'から'%s'に変化", n.Name, oldIP, hitIP),
 	})
 }

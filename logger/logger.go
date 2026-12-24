@@ -58,6 +58,8 @@ func logger(ctx context.Context, wg *sync.WaitGroup) {
 	var stopOteld chan bool
 	var stopMqttd chan bool
 	log.Println("start logger")
+	stopHostNameWatch := make(chan bool)
+	go hostNameWatch(stopHostNameWatch)
 	timer1 := time.NewTicker(time.Second * 10)
 	timer2 := time.NewTicker(time.Second * 1)
 	logBuffer := []*datastore.LogEnt{}
@@ -67,6 +69,7 @@ func logger(ctx context.Context, wg *sync.WaitGroup) {
 			{
 				timer1.Stop()
 				timer2.Stop()
+				close(stopHostNameWatch)
 				if syslogdRunning {
 					close(stopSyslogd)
 				}
