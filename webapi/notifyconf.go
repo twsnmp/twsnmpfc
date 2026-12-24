@@ -103,6 +103,14 @@ func postNotifyConf(c echo.Context) error {
 	return c.JSON(http.StatusOK, map[string]string{"resp": "ok"})
 }
 
+func resolveTestNotifyPassword(nc *datastore.NotifyConfEnt) {
+	if nc.Password == "" &&
+		nc.MailServer == datastore.NotifyConf.MailServer &&
+		nc.User == datastore.NotifyConf.User {
+		nc.Password = datastore.NotifyConf.Password
+	}
+}
+
 func postNotifyTest(c echo.Context) error {
 	nc := new(datastore.NotifyConfEnt)
 	if err := c.Bind(nc); err != nil {
@@ -111,6 +119,7 @@ func postNotifyTest(c echo.Context) error {
 	if nc.URL == "" {
 		nc.URL = fmt.Sprintf("%s://%s", c.Scheme(), c.Request().Host)
 	}
+	resolveTestNotifyPassword(nc)
 	if err := notify.SendTestMail(nc); err != nil {
 		datastore.AddEventLog(&datastore.EventLogEnt{
 			Type:  "user",

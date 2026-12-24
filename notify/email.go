@@ -3,18 +3,60 @@ package notify
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/tls"
 	"fmt"
 	"html/template"
 	"log"
 	"net"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/wneessen/go-mail"
 
 	"github.com/twsnmp/twsnmpfc/datastore"
 )
+
+const defaultMailHostname = "localhost.localdomain"
+
+func sanitizeMailHostname(hostname string) string {
+	hostname = strings.TrimSpace(hostname)
+	if hostname == "" {
+		return defaultMailHostname
+	}
+	for _, r := range hostname {
+		if r > 0x7f || !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '.') {
+			return defaultMailHostname
+		}
+	}
+	if strings.HasPrefix(hostname, ".") || strings.HasPrefix(hostname, "-") ||
+		strings.HasSuffix(hostname, ".") || strings.HasSuffix(hostname, "-") ||
+		strings.Contains(hostname, "..") {
+		return defaultMailHostname
+	}
+	return hostname
+}
+
+func getMailHostname() string {
+	hostname, err := os.Hostname()
+	if err != nil {
+		return defaultMailHostname
+	}
+	return sanitizeMailHostname(hostname)
+}
+
+func newMailMsg() *mail.Msg {
+	message := mail.NewMsg()
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		message.SetMessageIDWithValue(fmt.Sprintf("%x@%s", b, getMailHostname()))
+	} else {
+		message.SetMessageIDWithValue(fmt.Sprintf("%d@%s", time.Now().UnixNano(), getMailHostname()))
+	}
+	return message
+}
 
 func canSendMail() bool {
 	if datastore.NotifyConf.MailFrom == "" ||
@@ -121,6 +163,7 @@ func sendMailSMTP(subject, body string) error {
 
 	opts := []mail.Option{
 		mail.WithTLSConfig(tlsconfig),
+		mail.WithHELO(getMailHostname()),
 	}
 	if strings.HasSuffix(datastore.NotifyConf.MailServer, ":465") {
 		opts = append(opts, mail.WithSSL())
@@ -144,7 +187,7 @@ func sendMailSMTP(subject, body string) error {
 		return err
 	}
 
-	message := mail.NewMsg()
+	message := newMailMsg()
 	if err := message.From(datastore.NotifyConf.MailFrom); err != nil {
 		log.Printf("send mail err=%v", err)
 		return err
@@ -209,6 +252,7 @@ func sendTestMailSMTP(testConf *datastore.NotifyConfEnt) error {
 
 	opts := []mail.Option{
 		mail.WithTLSConfig(tlsconfig),
+		mail.WithHELO(getMailHostname()),
 	}
 	if strings.HasSuffix(testConf.MailServer, ":465") {
 		opts = append(opts, mail.WithSSL())
@@ -232,7 +276,7 @@ func sendTestMailSMTP(testConf *datastore.NotifyConfEnt) error {
 		return err
 	}
 
-	message := mail.NewMsg()
+	message := newMailMsg()
 	if err := message.From(testConf.MailFrom); err != nil {
 		log.Printf("send test mail err=%v", err)
 		return err
@@ -286,6 +330,7 @@ func sendMailOAuth2(server, subject, body string) error {
 		port, _ = strconv.Atoi(portStr)
 	}
 	opts := []mail.Option{
+		mail.WithHELO(getMailHostname()),
 		mail.WithTLSPortPolicy(mail.TLSMandatory),
 		mail.WithSMTPAuth(mail.SMTPAuthXOAUTH2),
 		mail.WithUsername(datastore.NotifyConf.User),
@@ -298,7 +343,7 @@ func sendMailOAuth2(server, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	message := mail.NewMsg()
+	message := newMailMsg()
 	if err := message.From(datastore.NotifyConf.MailFrom); err != nil {
 		return err
 	}
@@ -334,6 +379,7 @@ func sendTestMailOAuth2(server string, testConf *datastore.NotifyConfEnt) error 
 		port, _ = strconv.Atoi(portStr)
 	}
 	opts := []mail.Option{
+		mail.WithHELO(getMailHostname()),
 		mail.WithTLSPortPolicy(mail.TLSMandatory),
 		mail.WithSMTPAuth(mail.SMTPAuthXOAUTH2),
 		mail.WithUsername(testConf.User),
@@ -346,7 +392,7 @@ func sendTestMailOAuth2(server string, testConf *datastore.NotifyConfEnt) error 
 	if err != nil {
 		return err
 	}
-	message := mail.NewMsg()
+	message := newMailMsg()
 	if err := message.From(testConf.MailFrom); err != nil {
 		return err
 	}
