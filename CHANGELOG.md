@@ -2,12 +2,37 @@
 
 twsnmpfc のリリース変更履歴です。
 
-## [Unreleased]
+## [v1.73.0] - 2026-12-25
 
 ### 🔒 セキュリティ・運用上の注意
 
 - **OpenTelemetry コレクタ（OTLP 受信）のアクセス制限について**:
   - `go.opentelemetry.io/collector/config/confighttp` / `configgrpc` および `github.com/klauspost/compress` の `zstd` デコーダにおける脆弱性（`GHSA-vf52-ppm4-c35w`、`GHSA-fpmh-frq8-7rj8`）への運用緩和策として、OpenTelemetry コレクタ機能を有効にする場合は OTLP/gRPC（`4717`）および OTLP/HTTP（`4718`）ポートへのアクセスを信頼できる送信元のみに制限してください。
+
+### 🐛 バグ修正・安定性向上
+
+- **メール通知（#56, #57）**:
+  - 試験メール送信時に保存済みパスワードを補完するように修正
+  - 非ASCIIホスト名環境での `HELO` / `Message-ID` 生成による送信エラー対策を追加
+- **ARP Watch / 名前解決（#55）**:
+  - ARP Watch 無効時でもホスト名固定モードの名前解決を実行するように修正
+- **定期レポート / LLM要約**:
+  - 定期レポートの LLM 要約リクエストにおけるログ出力制限、タイムアウト設定、エラーハンドリングを改善
+- **フロントエンド（spa）**:
+  - `minimatch` の override 設定を削除し、`brace-expansion` のバージョン不整合を解消
+
+### 🔒 セキュリティ修正・ライブラリ更新
+
+- **Go モジュール（`go.mod`）**:
+  - Go バージョンを `1.26.0` に更新
+  - `github.com/labstack/echo/v4` を `v4.16.1` に更新
+  - `github.com/go-jose/go-jose/v4` を `v4.1.6` に更新
+  - `github.com/gosnmp/gosnmp` を `v1.47.0` に更新
+  - `go.opentelemetry.io/otel` 関連パッケージを `v1.47.0` に更新
+  - `golang.org/x/crypto` (`v0.57.0`)、`golang.org/x/net` (`v0.60.0`)、`golang.org/x/text` (`v0.42.0`) などの依存パッケージを更新
+- **フロントエンド（spa / pwa）**:
+  - `dompurify` を `^3.5.1` に更新（spa）
+  - `axios` (`0.36.0`), `body-parser` (`^1.20.9`), `brace-expansion` (`^2.1.7`), `compression` (`^1.8.2`), `decode-uri-component` (`^0.5.1`), `fast-uri` (`^3.1.9`), `follow-redirects` (`^1.16.2`), `launch-editor` (`^2.14.2`), `pbkdf2` (`^3.1.7`), `postcss-selector-parser` (`^7.1.8`), `semver`, `serialize-javascript` (`^7.1.3`), `shell-quote` (`^1.11.0`), `source-map-js` (`^1.2.2`) などの依存関係・overrides を更新
 
 ---
 
